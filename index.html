@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expense Analyzer</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+    <!-- Login Screen -->
+    <div class="login-screen" id="loginScreen">
+        <div class="login-container">
+            <div class="login-logo">
+                <i class="fas fa-wallet"></i>
+                <h1>Expense Analyzer</h1>
+            </div>
+            <div class="login-form">
+                <p class="login-info">Per sincronizzare i dati tra browser diversi, inserisci un GitHub Personal Access Token con permessi "gist".</p>
+                <div class="form-group">
+                    <label for="githubToken">GitHub Token (opzionale)</label>
+                    <input type="password" id="githubToken" placeholder="ghp_xxxxxxxxxxxx">
+                    <small>Crea un token su <a href="https://github.com/settings/tokens/new?scopes=gist&description=ExpenseAnalyzer" target="_blank">GitHub Settings</a> con scope "gist"</small>
+                </div>
+                <div class="form-group">
+                    <label for="gistId">Gist ID (lascia vuoto per crearne uno nuovo)</label>
+                    <input type="text" id="gistId" placeholder="ID del Gist esistente">
+                </div>
+                <button id="loginBtn" class="btn btn-primary btn-block">
+                    <i class="fas fa-sign-in-alt"></i> Accedi
+                </button>
+                <button id="skipLoginBtn" class="btn btn-outline btn-block">
+                    Continua senza sincronizzazione
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="app-container" id="appContainer" style="display: none;">
+        <!-- Sidebar Navigation -->
+        <nav class="sidebar">
+            <div class="logo">
+                <i class="fas fa-wallet"></i>
+                <span>Expense Analyzer</span>
+            </div>
+            <ul class="nav-menu">
+                <li class="nav-item active" data-page="dashboard">
+                    <i class="fas fa-chart-pie"></i>
+                    <span>Dashboard</span>
+                </li>
+                <li class="nav-item" data-page="transactions">
+                    <i class="fas fa-list"></i>
+                    <span>Transazioni</span>
+                </li>
+                <li class="nav-item" data-page="categories">
+                    <i class="fas fa-tags"></i>
+                    <span>Categorie</span>
+                </li>
+                <li class="nav-item" data-page="rules">
+                    <i class="fas fa-magic"></i>
+                    <span>Regole Auto</span>
+                </li>
+                <li class="nav-item" data-page="monthly-report">
+                    <i class="fas fa-calendar-alt"></i>
+                    <span>Report Mensile</span>
+                </li>
+                <li class="nav-item" data-page="category-report">
+                    <i class="fas fa-chart-bar"></i>
+                    <span>Report Categorie</span>
+                </li>
+                <li class="nav-item" data-page="import">
+                    <i class="fas fa-file-import"></i>
+                    <span>Importa Dati</span>
+                </li>
+            </ul>
+            <div class="sidebar-footer">
+                <div id="syncStatus" class="sync-status" style="display: none;">
+                    <i class="fas fa-cloud"></i>
+                    <span id="syncStatusText">Sincronizzato</span>
+                </div>
+                <button id="syncNowBtn" class="btn btn-secondary btn-sm" style="display: none;">
+                    <i class="fas fa-sync"></i> Sincronizza
+                </button>
+                <button id="exportDataBtn" class="btn btn-secondary btn-sm">
+                    <i class="fas fa-download"></i> Esporta Dati
+                </button>
+                <button id="logoutBtn" class="btn btn-outline btn-sm" style="display: none;">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </button>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Dashboard Page -->
+            <section id="dashboard-page" class="page active">
+                <h1>Dashboard</h1>
+                <div class="stats-grid">
+                    <div class="stat-card income">
+                        <div class="stat-icon"><i class="fas fa-arrow-up"></i></div>
+                        <div class="stat-info">
+                            <span class="stat-label">Entrate Totali</span>
+                            <span class="stat-value" id="totalIncome">€0.00</span>
+                        </div>
+                    </div>
+                    <div class="stat-card expense">
+                        <div class="stat-icon"><i class="fas fa-arrow-down"></i></div>
+                        <div class="stat-info">
+                            <span class="stat-label">Uscite Totali</span>
+                            <span class="stat-value" id="totalExpense">€0.00</span>
+                        </div>
+                    </div>
+                    <div class="stat-card balance">
+                        <div class="stat-icon"><i class="fas fa-balance-scale"></i></div>
+                        <div class="stat-info">
+                            <span class="stat-label">Bilancio</span>
+                            <span class="stat-value" id="totalBalance">€0.00</span>
+                        </div>
+                    </div>
+                    <div class="stat-card transactions">
+                        <div class="stat-icon"><i class="fas fa-exchange-alt"></i></div>
+                        <div class="stat-info">
+                            <span class="stat-label">Transazioni</span>
+                            <span class="stat-value" id="totalTransactions">0</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="charts-grid">
+                    <div class="chart-card">
+                        <h3>Andamento Mensile</h3>
+                        <canvas id="dashboardMonthlyChart"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <h3>Spese per Categoria</h3>
+                        <canvas id="dashboardCategoryChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Transactions Page -->
+            <section id="transactions-page" class="page">
+                <div class="page-header">
+                    <h1>Transazioni</h1>
+                    <button id="addTransactionBtn" class="btn btn-primary">
+                        <i class="fas fa-plus"></i> Nuova Transazione
+                    </button>
+                </div>
+                <div class="filters-bar">
+                    <div class="filter-group">
+                        <label>Da:</label>
+                        <input type="date" id="filterStartDate">
+                    </div>
+                    <div class="filter-group">
+                        <label>A:</label>
+                        <input type="date" id="filterEndDate">
+                    </div>
+                    <div class="filter-group">
+                        <label>Categoria:</label>
+                        <select id="filterCategory">
+                            <option value="">Tutte</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label>Tipo:</label>
+                        <select id="filterType">
+                            <option value="">Tutti</option>
+                            <option value="income">Entrate</option>
+                            <option value="expense">Uscite</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <input type="text" id="filterSearch" placeholder="Cerca...">
+                    </div>
+                    <button id="applyFiltersBtn" class="btn btn-secondary">Filtra</button>
+                    <button id="clearFiltersBtn" class="btn btn-outline">Reset</button>
+                    <div class="filter-group" style="margin-left: auto;">
+                        <button id="deleteFilteredBtn" class="btn btn-danger btn-sm">
+                            <i class="fas fa-trash"></i> Elimina Filtrate
+                        </button>
+                        <button id="deleteAllBtn" class="btn btn-danger btn-sm">
+                            <i class="fas fa-trash-alt"></i> Elimina Tutte
+                        </button>
+                    </div>
+                </div>
+                <div class="table-container">
+                    <table id="transactionsTable">
+                        <thead>
+                            <tr>
+                                <th data-sort="date" class="sortable">Data <i class="fas fa-sort"></i></th>
+                                <th data-sort="description" class="sortable">Descrizione <i class="fas fa-sort"></i></th>
+                                <th data-sort="category" class="sortable">Categoria <i class="fas fa-sort"></i></th>
+                                <th data-sort="amount" class="sortable">Importo <i class="fas fa-sort"></i></th>
+                                <th>Azioni</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="pagination-bar">
+                    <div class="pagination-info">
+                        <span id="paginationInfo">0-0 di 0</span>
+                    </div>
+                    <div class="pagination-controls">
+                        <label>Righe per pagina:</label>
+                        <select id="pageSizeSelect">
+                            <option value="10">10</option>
+                            <option value="25" selected>25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                        <button id="prevPageBtn" class="btn btn-icon btn-outline" disabled>
+                            <i class="fas fa-chevron-left"></i>
+                        </button>
+                        <button id="nextPageBtn" class="btn btn-icon btn-outline">
+                            <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Categories Page -->
+            <section id="categories-page" class="page">
+                <div class="page-header">
+                    <h1>Categorie</h1>
+                    <button id="addCategoryBtn" class="btn btn-primary">
+                        <i class="fas fa-plus"></i> Nuova Categoria
+                    </button>
+                </div>
+                <div class="categories-grid" id="categoriesGrid"></div>
+            </section>
+
+            <!-- Rules Page -->
+            <section id="rules-page" class="page">
+                <div class="page-header">
+                    <h1>Regole di Categorizzazione Automatica</h1>
+                    <button id="addRuleBtn" class="btn btn-primary">
+                        <i class="fas fa-plus"></i> Nuova Regola
+                    </button>
+                </div>
+                <div class="rules-info">
+                    <i class="fas fa-info-circle"></i>
+                    <p>Le regole permettono di assegnare automaticamente una categoria alle transazioni in base alla descrizione. Se la descrizione contiene il pattern specificato, verrà assegnata la categoria corrispondente.</p>
+                </div>
+                <button id="applyRulesBtn" class="btn btn-secondary">
+                    <i class="fas fa-magic"></i> Applica Regole a Transazioni Non Categorizzate
+                </button>
+                <div class="table-container">
+                    <table id="rulesTable">
+                        <thead>
+                            <tr>
+                                <th>Pattern</th>
+                                <th>Categoria</th>
+                                <th>Priorità</th>
+                                <th>Stato</th>
+                                <th>Azioni</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Monthly Report Page -->
+            <section id="monthly-report-page" class="page">
+                <h1>Report Mensile</h1>
+                <div class="report-filters">
+                    <div class="filter-group">
+                        <label>Anno:</label>
+                        <select id="reportYear"></select>
+                    </div>
+                </div>
+                <div class="chart-card full-width">
+                    <canvas id="monthlyReportChart"></canvas>
+                </div>
+                <div class="table-container">
+                    <table id="monthlyReportTable">
+                        <thead>
+                            <tr>
+                                <th>Mese</th>
+                                <th>Entrate</th>
+                                <th>Uscite</th>
+                                <th>Differenza</th>
+                                <th>Diff. Cumulativa</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                        <tfoot>
+                            <tr>
+                                <th>TOTALE</th>
+                                <th id="monthlyTotalIncome">€0.00</th>
+                                <th id="monthlyTotalExpense">€0.00</th>
+                                <th id="monthlyTotalNet">€0.00</th>
+                                <th></th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Category Report Page -->
+            <section id="category-report-page" class="page">
+                <h1>Report per Categorie</h1>
+                <div class="report-filters">
+                    <div class="filter-group">
+                        <label>Da:</label>
+                        <input type="date" id="categoryReportStart">
+                    </div>
+                    <div class="filter-group">
+                        <label>A:</label>
+                        <input type="date" id="categoryReportEnd">
+                    </div>
+                    <div class="filter-group">
+                        <label>Tipo:</label>
+                        <select id="categoryReportType">
+                            <option value="expense">Uscite</option>
+                            <option value="income">Entrate</option>
+                        </select>
+                    </div>
+                    <button id="applyCategoryReportFilter" class="btn btn-secondary">Applica</button>
+                </div>
+                <div class="charts-grid">
+                    <div class="chart-card">
+                        <canvas id="categoryPieChart"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <canvas id="categoryBarChart"></canvas>
+                    </div>
+                </div>
+                <div class="table-container">
+                    <table id="categoryReportTable">
+                        <thead>
+                            <tr>
+                                <th>Categoria</th>
+                                <th>Totale</th>
+                                <th>Transazioni</th>
+                                <th>Media</th>
+                                <th>%</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Import Page -->
+            <section id="import-page" class="page">
+                <h1>Importa Dati</h1>
+                <div class="import-container">
+                    <div class="import-dropzone" id="dropzone">
+                        <i class="fas fa-cloud-upload-alt"></i>
+                        <p>Trascina qui il file CSV/XLSX o clicca per selezionare</p>
+                        <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" hidden>
+                    </div>
+                    
+                    <div class="import-config" id="importConfig" style="display: none;">
+                        <h3>Configurazione Colonne</h3>
+                        <div class="import-format-info" id="formatInfo" style="display: none; margin-bottom: 16px; padding: 12px; background: rgba(39, 174, 96, 0.1); border-radius: 8px; border: 1px solid rgba(39, 174, 96, 0.3);">
+                            <i class="fas fa-check-circle" style="color: var(--success-color);"></i>
+                            <span>Formato BancoPosta rilevato automaticamente</span>
+                        </div>
+                        <div class="config-grid">
+                            <div class="config-item">
+                                <label>Colonna Data:</label>
+                                <select id="dateColumn"></select>
+                            </div>
+                            <div class="config-item" id="amountColumnGroup">
+                                <label>Colonna Importo:</label>
+                                <select id="amountColumn"></select>
+                            </div>
+                            <div class="config-item" id="debitColumnGroup" style="display: none;">
+                                <label>Colonna Dare (Uscite):</label>
+                                <select id="debitColumn"></select>
+                            </div>
+                            <div class="config-item" id="creditColumnGroup" style="display: none;">
+                                <label>Colonna Avere (Entrate):</label>
+                                <select id="creditColumn"></select>
+                            </div>
+                            <div class="config-item">
+                                <label>Colonna Descrizione:</label>
+                                <select id="descriptionColumn"></select>
+                            </div>
+                        </div>
+                        <div class="import-preview">
+                            <h4>Anteprima (prime 5 righe)</h4>
+                            <div id="previewTable"></div>
+                        </div>
+                        <div class="import-actions">
+                            <button id="cancelImportBtn" class="btn btn-outline">Annulla</button>
+                            <button id="confirmImportBtn" class="btn btn-primary">Importa</button>
+                        </div>
+                    </div>
+                    
+                    <div class="import-result" id="importResult" style="display: none;">
+                        <div class="result-icon success"><i class="fas fa-check-circle"></i></div>
+                        <h3>Importazione Completata</h3>
+                        <p id="importStats"></p>
+                        <button id="newImportBtn" class="btn btn-primary">Nuova Importazione</button>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal for Transaction -->
+    <div class="modal" id="transactionModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="transactionModalTitle">Nuova Transazione</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="transactionForm">
+                <input type="hidden" id="transactionId">
+                <div class="form-group">
+                    <label for="transactionDate">Data</label>
+                    <input type="date" id="transactionDate" required>
+                </div>
+                <div class="form-group">
+                    <label for="transactionDescription">Descrizione</label>
+                    <input type="text" id="transactionDescription" required>
+                </div>
+                <div class="form-group">
+                    <label for="transactionAmount">Importo</label>
+                    <input type="number" id="transactionAmount" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label for="transactionType">Tipo</label>
+                    <select id="transactionType" required>
+                        <option value="expense">Uscita</option>
+                        <option value="income">Entrata</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="transactionCategory">Categoria</label>
+                    <select id="transactionCategory">
+                        <option value="">Nessuna</option>
+                    </select>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-outline modal-cancel">Annulla</button>
+                    <button type="submit" class="btn btn-primary">Salva</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal for Category -->
+    <div class="modal" id="categoryModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="categoryModalTitle">Nuova Categoria</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="categoryForm">
+                <input type="hidden" id="categoryId">
+                <div class="form-group">
+                    <label for="categoryName">Nome</label>
+                    <input type="text" id="categoryName" required>
+                </div>
+                <div class="form-group">
+                    <label for="categoryType">Tipo</label>
+                    <select id="categoryType" required>
+                        <option value="expense">Uscita</option>
+                        <option value="income">Entrata</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="categoryColor">Colore</label>
+                    <input type="color" id="categoryColor" value="#3498db">
+                </div>
+                <div class="form-group">
+                    <label>Icona</label>
+                    <input type="hidden" id="categoryIcon" value="fa-tag">
+                    <div class="icon-picker-container" id="iconPickerContainer">
+                        <div class="icon-picker-trigger" id="iconPickerTrigger">
+                            <span class="selected-icon"><i class="fas fa-tag" id="selectedIconPreview"></i></span>
+                            <span class="selected-icon-name" id="selectedIconName">fa-tag</span>
+                            <i class="fas fa-chevron-down"></i>
+                        </div>
+                        <div class="icon-picker-dropdown" id="iconPickerDropdown">
+                            <div class="icon-picker-search">
+                                <input type="text" id="iconSearchInput" placeholder="Cerca icona...">
+                            </div>
+                            <div class="icon-picker-grid" id="iconPickerGrid"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-outline modal-cancel">Annulla</button>
+                    <button type="submit" class="btn btn-primary">Salva</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal for Rule -->
+    <div class="modal" id="ruleModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="ruleModalTitle">Nuova Regola</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="ruleForm">
+                <input type="hidden" id="ruleId">
+                <div class="form-group">
+                    <label for="rulePattern">Pattern (testo da cercare)</label>
+                    <input type="text" id="rulePattern" required placeholder="es: AMAZON">
+                </div>
+                <div class="form-group">
+                    <label for="ruleCategory">Categoria</label>
+                    <select id="ruleCategory" required>
+                        <option value="">Seleziona categoria</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="rulePriority">Priorità (più alto = prima)</label>
+                    <input type="number" id="rulePriority" value="0">
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="ruleEnabled" checked>
+                        Attiva
+                    </label>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-outline modal-cancel">Annulla</button>
+                    <button type="submit" class="btn btn-primary">Salva</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal for Create Rule from Transaction -->
+    <div class="modal" id="createRuleFromTransactionModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2><i class="fas fa-magic"></i> Crea Regola Automatica</h2>
+                <button class="modal-close" onclick="Transactions.closeCreateRuleModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="ruleCategoryId">
+                
+                <div class="rule-info-box" style="background: var(--gray-100); padding: 16px; border-radius: 8px; margin-bottom: 20px;">
+                    <p style="margin: 0 0 8px 0; color: var(--gray-600); font-size: 0.85rem;">Descrizione originale:</p>
+                    <p id="ruleOriginalDescription" style="margin: 0; font-weight: 500; word-break: break-word;"></p>
+                </div>
+                
+                <div class="form-group">
+                    <label for="rulePatternInput">Pattern da cercare</label>
+                    <input type="text" id="rulePatternInput" placeholder="Es: AMAZON, SUPERMERCATO, NETFLIX...">
+                    <small style="color: var(--gray-500);">Le transazioni con questo testo nella descrizione verranno categorizzate automaticamente</small>
+                </div>
+                
+                <div class="rule-category-preview" style="display: flex; align-items: center; gap: 10px; padding: 12px; background: rgba(39, 174, 96, 0.1); border-radius: 8px; margin-top: 16px;">
+                    <i class="fas fa-tag" style="color: var(--success-color);"></i>
+                    <span>Categoria: <strong id="ruleCategoryName"></strong></span>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn btn-outline" onclick="Transactions.closeCreateRuleModal()">Annulla</button>
+                <button type="button" class="btn btn-primary" onclick="Transactions.saveRuleFromTransaction()">
+                    <i class="fas fa-check"></i> Crea Regola
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirm Dialog -->
+    <div class="modal" id="confirmModal">
+        <div class="modal-content modal-sm">
+            <div class="modal-header">
+                <h2>Conferma</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="confirmMessage">Sei sicuro?</p>
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn btn-outline modal-cancel">Annulla</button>
+                <button type="button" class="btn btn-danger" id="confirmOkBtn">Conferma</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast">
+        <i class="toast-icon"></i>
+        <span class="toast-message"></span>
+    </div>
+
+    <script src="js/store.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/sync.js"></script>
+    <script src="js/categories.js"></script>
+    <script src="js/transactions.js"></script>
+    <script src="js/rules.js"></script>
+    <script src="js/import.js"></script>
+    <script src="js/reports.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
